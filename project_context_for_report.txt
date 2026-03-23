@@ -1,0 +1,769 @@
+# Trak - Habit Builder App (Final Project Context)
+
+This document is the definitive knowledge source for the Trak application, specifically prepared for generating a formal academic project report. All remnants of the "mood" and "AI coach" features have been removed, making this context 100% consistent with the current production codebase.
+
+## Core Feature Implementation Narratives
+
+### 1. Frontend Architecture & State Management
+The frontend is a single-page application (SPA) built with React and Vite. It leverages standard Tailwind CSS for its glassmorphism-inspired dark UI. State management is handled by React Context (AuthContext for user tokens and NotificationContext for toast alerts). Routing is managed by react-router-dom, including private route wrappers for authentication enforcement.
+
+### 2. Authentication Flow
+Trak uses a JWT-based authentication system. The backend (Flask-JWT-Extended) issues signed tokens upon login/signup, which the frontend stores in localStorage. A centralized Axios interceptor (src/lib/axios.js) automatically injects the Authorization header into all requests, ensuring seamless security across the app.
+
+### 3. Progressive Habit Tracking (Atomic Habits Framework)
+The core logic (backend/routes/habits.py) allows users to define habits using James Clear’s 4 Laws of Behavior Change (Cue, Craving, Response, Reward). This structured approach helps transition from goal-setting to identity-building. Streaks are calculated natively during check-in, resets on failure, and recorded in the habit_logs table.
+
+### 4. AI-Driven Habit Design (Google Gemini)
+The system bridges behavioral science with LLMs (Google Gemini 1.5 Flash). Users can use an "Autofill" feature (backend/routes/strategies.py) where the AI generates Cue, Craving, Response, and Reward fields based on a simple habit name. Furthermore, the system generates a full 4-Law implementation strategy for every new habit, providing immediate actionable guidance.
+
+### 5. System Analytics & Entropy Management
+The application uses a specialized "System Entropy" metric (backend/routes/analytics.py) to assess behavioral stability. Unlike simple completion rates, entropy considers consistency over a 7-day rolling window to identify "system noise" or order. This allows the UI to shift states from "High Coherence" to "Chaotic," signaling a need for intervention.
+
+### 6. Behavioral Diagnostics (The Auditor)
+The System Auditor (backend/routes/auditor.py) acts as a diagnostic layer. It analyzes raw habit signals to provide high-level findings (strengths/weaknesses) and strategic advice (PERSIST, SIMPLIFY, PIVOT, or DROP). This programmatic feedback ensures users are always aware of how to adjust their system for maximum resilience.
+
+### 7. Social Accountability (Mentor System)
+The mentor hierarchy (backend/routes/mentor.py) creates a bidirectional feedback loop. Mentors can observe mentee logs and entropy scores in real-time, pushing structured feedback and assessments directly to the mentee’s dashboard, reinforcing social commitment to habit change.
+
+---
+
+## Project Directory Structure
+```
+Trak
+├── .gitignore
+├── PEERAXIS_Final_Report.pdf
+├── README.md
+├── backend
+│   ├── .env.example
+│   ├── app.py
+│   ├── config.py
+│   ├── database.py
+│   ├── init_db.py
+│   ├── requirements.txt
+│   ├── routes
+│   │   ├── achievements.py
+│   │   ├── analytics.py
+│   │   ├── auditor.py
+│   │   ├── auth.py
+│   │   ├── habits.py
+│   │   ├── mentor.py
+│   │   ├── notifications.py
+│   │   ├── quotes.py
+│   │   ├── social.py
+│   │   ├── strategies.py
+│   │   └── suggestions.py
+│   └── schema.sql
+├── frontend
+│   ├── .gitignore
+│   ├── README.md
+│   ├── eslint.config.js
+│   ├── index.html
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── postcss.config.js
+│   ├── public
+│   │   └── vite.svg
+│   ├── src
+│   │   ├── App.css
+│   │   ├── App.jsx
+│   │   ├── assets
+│   │   │   └── react.svg
+│   │   ├── components
+│   │   │   ├── CalendarMap.jsx
+│   │   │   ├── EditHabitModal.jsx
+│   │   │   ├── HabitItem.jsx
+│   │   │   ├── Layout.jsx
+│   │   │   ├── Navbar.jsx
+│   │   │   └── StrategyCard.jsx
+│   │   ├── context
+│   │   │   ├── AuthContext.jsx
+│   │   │   └── NotificationContext.jsx
+│   │   ├── index.css
+│   │   ├── lib
+│   │   │   └── axios.js
+│   │   ├── main.jsx
+│   │   └── pages
+│   │       ├── Analytics.jsx
+│   │       ├── CreateHabit.jsx
+│   │       ├── Dashboard.jsx
+│   │       ├── HabitDetails.jsx
+│   │       ├── Leaderboard.jsx
+│   │       ├── Login.jsx
+│   │       ├── MentorConnect.jsx
+│   │       ├── MentorDashboard.jsx
+│   │       ├── Profile.jsx
+│   │       ├── Signup.jsx
+│   │       └── SystemAuditor.jsx
+│   ├── tailwind.config.js
+```
+
+## Database Schema (backend/schema.sql)
+```sql
+CREATE DATABASE IF NOT EXISTS habit_builder;
+USE habit_builder;
+
+CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(80) NOT NULL UNIQUE,
+    email VARCHAR(120) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(20) DEFAULT 'user', -- 'user' or 'mentor'
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS habits (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    description TEXT,
+    category VARCHAR(50),
+    frequency VARCHAR(20) DEFAULT 'daily', -- daily, weekly
+    difficulty VARCHAR(20) DEFAULT 'medium', -- low, medium, high
+    streak INT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    active BOOLEAN DEFAULT TRUE,
+    -- Atomic Habits Framework Fields
+    cue TEXT,
+    craving TEXT,
+    response TEXT,
+    reward TEXT,
+    implementation_strategy TEXT,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS habit_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    habit_id INT NOT NULL,
+    checkin_date DATE NOT NULL,
+    status VARCHAR(20) NOT NULL, -- completed, skipped, failed
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (habit_id) REFERENCES habits(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_log (habit_id, checkin_date)
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(50) NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS mentor_connections (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    mentor_id INT NOT NULL,
+    mentee_id INT NOT NULL,
+    status VARCHAR(20) DEFAULT 'pending', -- pending, accepted, rejected
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (mentor_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (mentee_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_connection (mentor_id, mentee_id)
+);
+
+CREATE TABLE IF NOT EXISTS assessments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    mentor_id INT NOT NULL,
+    mentee_id INT NOT NULL,
+    message TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (mentor_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (mentee_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Seed Categories
+INSERT IGNORE INTO categories (name) VALUES 
+('Health'),
+('Learning'),
+('Mindfulness'),
+('Productivity'),
+('Finance'),
+('General');
+```
+
+## Backend App Setup (backend/app.py)
+```python
+from flask import Flask, jsonify
+from flask_cors import CORS
+from flask_jwt_extended import JWTManager
+from config import Config
+from database import init_db
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+
+def create_app(config_class=Config):
+    app = Flask(__name__)
+    app.config.from_object(config_class)
+
+    # Extensions
+    CORS(app, resources={r"/*": {"origins": "*"}}, supports_credentials=True)
+    JWTManager(app)
+    init_db(app)
+
+    # Blueprints
+    from routes.auth import auth_bp
+    from routes.habits import habits_bp
+    from routes.analytics import analytics_bp
+    from routes.quotes import quotes_bp
+    from routes.suggestions import suggestions_bp
+    from routes.strategies import strategies_bp
+    from routes.auditor import auditor_bp
+    from routes.achievements import achievements_bp
+    from routes.social import social_bp
+    from routes.mentor import mentor_bp
+    
+    app.register_blueprint(auth_bp, url_prefix='/auth')
+    app.register_blueprint(habits_bp, url_prefix='/habits')
+    app.register_blueprint(analytics_bp, url_prefix='/analytics')
+    app.register_blueprint(quotes_bp, url_prefix='/quotes')
+    app.register_blueprint(suggestions_bp, url_prefix='/suggestions')
+    app.register_blueprint(strategies_bp, url_prefix='/strategies')
+    app.register_blueprint(auditor_bp, url_prefix='/auditor')
+    app.register_blueprint(achievements_bp, url_prefix='/achievements')
+    app.register_blueprint(social_bp, url_prefix='/social')
+    app.register_blueprint(mentor_bp, url_prefix='/mentor')
+
+    @app.route('/')
+    def home():
+        return jsonify({"message": "Habit Builder API is running!", "version": "2.0"})
+
+    return app
+
+if __name__ == '__main__':
+    app = create_app()
+    app.run(debug=True, port=5000)
+```
+
+## Core Habit Logic (backend/routes/habits.py)
+```python
+from flask import Blueprint, request, jsonify, g
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from database import get_db
+from datetime import date, timedelta
+
+habits_bp = Blueprint('habits', __name__)
+
+@habits_bp.route('/', methods=['GET'])
+@jwt_required()
+def get_habits():
+    user_id = get_jwt_identity()
+    db = get_db()
+    cursor = g.cursor
+
+    cursor.execute("SELECT * FROM habits WHERE user_id = %s AND active = TRUE", (user_id,))
+    habits = cursor.fetchall()
+
+    today = date.today()
+    for habit in habits:
+        cursor.execute(
+            "SELECT status FROM habit_logs WHERE habit_id = %s AND checkin_date = %s",
+            (habit['id'], today)
+        )
+        log = cursor.fetchone()
+        habit['today_status'] = log['status'] if log else 'pending'
+
+    return jsonify(habits), 200
+
+@habits_bp.route('/', methods=['POST'])
+@jwt_required()
+def create_habit():
+    user_id = get_jwt_identity()
+    data = request.get_json()
+    
+    name = data.get('name')
+    category = data.get('category', 'General')
+    description = data.get('description', '')
+    frequency = data.get('frequency', 'daily')
+    difficulty = data.get('difficulty', 'medium')
+    
+    cue = data.get('cue')
+    craving = data.get('craving')
+    response = data.get('response')
+    reward = data.get('reward')
+    implementation_strategy = None
+
+    if not name:
+        return jsonify({"msg": "Habit name is required"}), 400
+
+    if all([cue, craving, response, reward]):
+        try:
+            from routes.strategies import generate_strategy
+            strategy_result = generate_strategy(cue, craving, response, reward, difficulty, category)
+            implementation_strategy = strategy_result['formatted_text']
+        except Exception as e:
+            print(f"Strategy generation error: {e}")
+
+    db = get_db()
+    cursor = g.cursor
+
+    try:
+        cursor.execute(
+            """INSERT INTO habits 
+            (user_id, name, description, category, frequency, difficulty, cue, craving, response, reward, implementation_strategy) 
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+            (user_id, name, description, category, frequency, difficulty, cue, craving, response, reward, implementation_strategy)
+        )
+        db.commit()
+    except Exception as e:
+        return jsonify({"msg": str(e)}), 500
+
+    return jsonify({"msg": "Habit created", "id": cursor.lastrowid}), 201
+
+@habits_bp.route('/<int:habit_id>/checkin', methods=['POST'])
+@jwt_required()
+def checkin_habit(habit_id):
+    user_id = get_jwt_identity()
+    data = request.get_json(silent=True) or {}
+    status = data.get('status', 'completed')
+    notes = data.get('notes', '')
+    checkin_date = data.get('date', str(date.today()))
+
+    db = get_db()
+    cursor = g.cursor
+
+    cursor.execute("SELECT id, streak FROM habits WHERE id = %s AND user_id = %s", (habit_id, user_id))
+    habit = cursor.fetchone()
+    if not habit:
+        return jsonify({"msg": "Habit not found"}), 404
+
+    cursor.execute("""
+        INSERT INTO habit_logs (habit_id, checkin_date, status, notes)
+        VALUES (%s, %s, %s, %s)
+        ON DUPLICATE KEY UPDATE status = VALUES(status), notes = VALUES(notes)
+        """,
+        (habit_id, checkin_date, status, notes)
+    )
+    
+    if status == 'completed':
+        yesterday = str(date.today() - timedelta(days=1))
+        cursor.execute("SELECT status FROM habit_logs WHERE habit_id = %s AND checkin_date = %s", (habit_id, yesterday))
+        yesterday_log = cursor.fetchone()
+        
+        if yesterday_log and yesterday_log['status'] == 'completed':
+            new_streak = habit['streak'] + 1
+        else:
+            new_streak = 1
+            
+        cursor.execute("UPDATE habits SET streak = %s WHERE id = %s", (new_streak, habit_id))
+    elif status == 'failed':
+        cursor.execute("UPDATE habits SET streak = 0 WHERE id = %s", (habit_id,))
+
+    db.commit()
+    return jsonify({"msg": "Check-in recorded", "status": status}), 200
+```
+
+## AI Strategy Generation (backend/routes/strategies.py)
+```python
+from flask import Blueprint, request, jsonify
+import os
+import google.generativeai as genai
+import json
+
+strategies_bp = Blueprint('strategies', __name__)
+
+@strategies_bp.route('/autofill', methods=['POST'])
+def generate_autofill_strategy():
+    api_key = os.environ.get("GEMINI_API_KEY")
+    if not api_key: return jsonify({"error": "Gemini API Key missing"}), 500
+
+    genai.configure(api_key=api_key)
+    data = request.get_json()
+    habit_name = data.get('habit_name')
+    
+    prompt = f"""You are an expert in James Clear's "Atomic Habits".
+    A user wants to build the following habit: "{habit_name}"
+    Help them fill out the 4 Laws. Provde RAW JSON with keys: "cue", "craving", "response", "reward"."""
+
+    try:
+        model = genai.GenerativeModel('gemini-1.5-flash')
+        response = model.generate_content(prompt)
+        text = response.text.strip()
+        # JSON extraction logic...
+        return jsonify(json.loads(text)), 200
+    except Exception as e:
+        return jsonify({"cue": "Initial cue", "craving": "Attractive craving", "response": "Easy action", "reward": "Win"}), 200
+
+def generate_strategy(cue, craving, response, reward, difficulty='medium', category='General'):
+    # Logic to build a structured 4-Law guide based on habit parameters...
+    return {"formatted_text": "Personalized Strategy Guide..."}
+```
+
+## System Auditor (backend/routes/auditor.py)
+```python
+from flask import Blueprint, jsonify, request, g
+from flask_jwt_extended import jwt_required, get_jwt_identity
+import os
+import google.generativeai as genai
+import json
+from database import get_db
+
+auditor_bp = Blueprint('auditor', __name__)
+
+@auditor_bp.route('/audit', methods=['GET'])
+@jwt_required()
+def run_system_audit():
+    user_id = get_jwt_identity()
+    db = get_db()
+    cursor = g.cursor
+    
+    cursor.execute("SELECT id, name, streak FROM habits WHERE user_id = %s AND active = TRUE", (user_id,))
+    habits = cursor.fetchall()
+
+    if not habits: return jsonify({"status": "DORMANT"})
+
+    prompt = f"Perform a 'Habit System Audit' based on these signals: {json.dumps(habits)}"
+
+    try:
+        model = genai.GenerativeModel('gemini-1.5-flash')
+        response = model.generate_content(prompt)
+        ai_data = json.loads(response.text)
+        return jsonify(ai_data), 200
+    except:
+        # Programmatic Fallback logic (Entropy calculations)
+        return jsonify({"system_entropy": 30, "entropy_label": "Stable"}), 200
+```
+
+## Social & Mentor System (backend/routes/mentor.py)
+```python
+from flask import Blueprint, request, jsonify, g
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from database import get_db
+
+mentor_bp = Blueprint('mentor', __name__)
+
+@mentor_bp.route('/mentees', methods=['GET'])
+@jwt_required()
+def get_mentees():
+    mentor_id = get_jwt_identity()
+    db = get_db()
+    cursor = g.cursor
+    
+    cursor.execute("""
+        SELECT u.id, u.username, COUNT(h.id) as habits
+        FROM mentor_connections mc
+        JOIN users u ON mc.mentee_id = u.id
+        LEFT JOIN habits h ON u.id = h.user_id
+        WHERE mc.mentor_id = %s AND mc.status = 'accepted'
+        GROUP BY u.id
+    """, (mentor_id,))
+    
+    return jsonify(cursor.fetchall()), 200
+
+@mentor_bp.route('/assess/<int:mentee_id>', methods=['POST'])
+@jwt_required()
+def assess_mentee(mentee_id):
+    mentor_id = get_jwt_identity()
+    message = request.get_json().get('message')
+    
+    db = get_db()
+    cursor = g.cursor
+    cursor.execute("INSERT INTO assessments (mentor_id, mentee_id, message) VALUES (%s, %s, %s)", (mentor_id, mentee_id, message))
+    db.commit()
+    return jsonify({"msg": "Assessment submitted"}), 201
+```
+
+## AI Suggestions (backend/routes/suggestions.py)
+`python
+from flask import Blueprint, jsonify, g, request
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from database import get_db
+import os
+import google.generativeai as genai
+import json
+
+suggestions_bp = Blueprint('suggestions', __name__)
+
+# Configure Gemini
+# The API key should be in the .env file as GEMINI_API_KEY
+gemini_api_key = os.environ.get("GEMINI_API_KEY")
+if gemini_api_key:
+    genai.configure(api_key=gemini_api_key)
+
+@suggestions_bp.route('/generate-atomic', methods=['POST'])
+@jwt_required()
+def generate_atomic_suggestions():
+    """Generate 3 distinct Atomic Habit strategy templates using Gemini"""
+    if not os.environ.get("GEMINI_API_KEY"):
+         return jsonify({"error": "Gemini API Key is not configured on the server."}), 500
+         
+    data = request.get_json()
+    habit_name = data.get('name')
+    category = data.get('category', 'General')
+    difficulty = data.get('difficulty', 'medium')
+    
+    if not habit_name:
+        return jsonify({"error": "Habit name is required"}), 400
+
+    prompt = f"""
+    You are an expert in behavioral psychology and James Clear's Atomic Habits.
+    A user wants to build a new habit.
+    Habit Name: {habit_name}
+    Category: {category}
+    Difficulty: {difficulty}
+    
+    Generate 3 very distinct, creative, and highly practical strategies for this habit following the 4 Laws of Behavior Change. 
+    Make sure they are concise and actionable.
+    
+    Return EXACTLY a JSON array of 3 objects with no markdown formatting, no backticks, and no extra text. Format:
+    [
+      {{
+         "title": "Short catchy title for this strategy",
+         "cue": "When I [specific trigger], I will...",
+         "craving": "I want to do this because [immediate emotional or physical benefit]...",
+         "response": "I will [the specific, easy action, simplified via 2-minute rule]...",
+         "reward": "Immediately after, I will [specific immediate reward or celebration]..."
+      }}
+    ]
+    """
+    
+    try:
+        model = genai.GenerativeModel('gemini-1.5-flash')
+        response = model.generate_content(prompt)
+        # Parse the JSON string from Gemini
+        text_response = response.text.strip()
+        if text_response.startswith('```json'):
+            text_response = text_response[7:]
+        if text_response.endswith('```'):
+            text_response = text_response[:-3]
+            
+        suggestions = json.loads(text_response)
+        return jsonify({"suggestions": suggestions}), 200
+        
+    except Exception as e:
+        print("Gemini generation error:", e)
+        return jsonify({"error": "Failed to generate suggestions"}), 500
+
+@suggestions_bp.route('/', methods=['GET'])
+@jwt_required()
+def get_suggestions():
+    user_id = get_jwt_identity()
+    db = get_db()
+    cursor = g.cursor
+
+    suggestions = []
+
+    # 1. Detect Habit Fatigue (Any habit with > 3 recent failures/skips)
+    cursor.execute(
+        """
+        SELECT h.name, COUNT(*) as failed_count 
+        FROM habit_logs l 
+        JOIN habits h ON l.habit_id = h.id 
+        WHERE h.user_id = %s 
+          AND l.checkin_date >= DATE_SUB(CURDATE(), INTERVAL 7 DAY) 
+          AND l.status IN ('failed', 'skipped')
+        GROUP BY h.id 
+        HAVING failed_count >= 3
+        """,
+        (user_id,)
+    )
+    fatigued_habits = cursor.fetchall()
+    
+    for habit in fatigued_habits:
+        suggestions.append({
+            "type": "fatigue",
+            "title": f"Reduce difficulty for '{habit['name']}'?",
+            "message": "You've missed this habit often recently. Try scaling it back (e.g., read 1 page instead of 10) to keep the streak alive. Consistency > Intensity."
+        })
+
+    # 2. Detect Great Consistency (Streak > 7)
+    cursor.execute("SELECT name, streak FROM habits WHERE user_id = %s AND streak >= 7", (user_id,))
+    strong_habits = cursor.fetchall()
+
+    for habit in strong_habits:
+        suggestions.append({
+            "type": "growth",
+            "title": f"Level up '{habit['name']}'!",
+            "message": f"You're on a {habit['streak']} day streak! Consider slightly increasing the difficulty."
+        })
+        
+    # 3. Habit Stacking Suggestion
+    if len(strong_habits) > 0:
+        anchor_habit = strong_habits[0]['name']
+        suggestions.insert(0, {
+            "type": "stacking",
+            "title": "🧠 Habit Stacking Opportunity",
+            "message": f"You are very consistent with '{anchor_habit}'. The best way to build a new habit is to stack it onto this one! (e.g., 'After I {anchor_habit}, I will [New Habit]')."
+        })
+
+    # 4. General Atomic Habit Tip (if list is short)
+    if len(suggestions) < 3:
+        suggestions.append({
+            "type": "general",
+            "title": "Two-Minute Rule",
+            "message": "When you start a new habit, it should take less than two minutes to do. Make it easy to start."
+        })
+
+    return jsonify(suggestions), 200
+
+`
+
+## Achievements (backend/routes/achievements.py)
+`python
+from flask import Blueprint, jsonify, g
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from database import get_db
+
+achievements_bp = Blueprint('achievements', __name__)
+
+# Badge definitions
+BADGE_DEFINITIONS = [
+    {"id": "first_habit", "name": "First Step", "emoji": "🌱", "description": "Created your first habit", "type": "milestone"},
+    {"id": "streak_3", "name": "3-Day Streak", "emoji": "🔥", "description": "Maintained a 3-day streak", "type": "streak"},
+    {"id": "streak_7", "name": "Week Warrior", "emoji": "⚡", "description": "Maintained a 7-day streak", "type": "streak"},
+    {"id": "streak_21", "name": "21-Day Champion", "emoji": "🏆", "description": "21-day streak - habit formed!", "type": "streak"},
+    {"id": "streak_66", "name": "Habit Master", "emoji": "👑", "description": "66-day streak - automatic behavior!", "type": "streak"},
+    {"id": "habits_5", "name": "Multi-Tasker", "emoji": "🎯", "description": "Tracking 5 or more habits", "type": "milestone"},
+    {"id": "all_complete", "name": "Perfect Day", "emoji": "✨", "description": "Completed all habits in a day", "type": "performance"},
+    {"id": "checkins_10", "name": "Consistent", "emoji": "📅", "description": "Logged 10 total check-ins", "type": "performance"},
+    {"id": "checkins_50", "name": "Dedicated", "emoji": "💪", "description": "Logged 50 total check-ins", "type": "performance"},
+    {"id": "checkins_100", "name": "Century Club", "emoji": "🎖️", "description": "100 total check-ins!", "type": "performance"},
+    {"id": "diverse_3", "name": "Well-Rounded", "emoji": "🌈", "description": "Habits in 3+ different categories", "type": "diversity"},
+    {"id": "early_bird", "name": "Early Bird", "emoji": "🌅", "description": "Has a morning habit with streak > 5", "type": "special"},
+    {"id": "ai_user", "name": "AI-Powered", "emoji": "🤖", "description": "Used AI auto-fill to generate a strategy", "type": "special"},
+]
+
+def compute_user_badges(user_id, cursor):
+    """Compute which badges the user has earned"""
+    earned = []
+    
+    # Total habits
+    cursor.execute("SELECT COUNT(*) as count FROM habits WHERE user_id = %s", (user_id,))
+    habit_count = cursor.fetchone()['count']
+    
+    # Total check-ins
+    cursor.execute("""
+        SELECT COUNT(*) as count FROM habit_logs l
+        JOIN habits h ON l.habit_id = h.id
+        WHERE h.user_id = %s AND l.status = 'completed'
+    """, (user_id,))
+    total_checkins = cursor.fetchone()['count']
+    
+    # Max streak
+    cursor.execute("SELECT MAX(streak) as max_streak FROM habits WHERE user_id = %s", (user_id,))
+    result = cursor.fetchone()
+    max_streak = result['max_streak'] or 0
+    
+    # Categories
+    cursor.execute("SELECT COUNT(DISTINCT category) as count FROM habits WHERE user_id = %s", (user_id,))
+    category_count = cursor.fetchone()['count']
+    
+    # Perfect day: all habits completed on any day
+    cursor.execute("""
+        SELECT l.checkin_date, 
+               COUNT(CASE WHEN l.status = 'completed' THEN 1 END) as completed,
+               COUNT(*) as total
+        FROM habit_logs l
+        JOIN habits h ON l.habit_id = h.id
+        WHERE h.user_id = %s
+        GROUP BY l.checkin_date
+        HAVING completed = total AND total > 1
+        LIMIT 1
+    """, (user_id,))
+    perfect_day = cursor.fetchone()
+
+    # AI-used: habits with cue set (indicates AI or manual strategy)
+    cursor.execute("SELECT COUNT(*) as count FROM habits WHERE user_id = %s AND cue IS NOT NULL AND cue != ''", (user_id,))
+    ai_habits = cursor.fetchone()['count']
+
+    # Evaluate badges
+    if habit_count >= 1:
+        earned.append("first_habit")
+    if max_streak >= 3:
+        earned.append("streak_3")
+    if max_streak >= 7:
+        earned.append("streak_7")
+    if max_streak >= 21:
+        earned.append("streak_21")
+    if max_streak >= 66:
+        earned.append("streak_66")
+    if habit_count >= 5:
+        earned.append("habits_5")
+    if perfect_day:
+        earned.append("all_complete")
+    if total_checkins >= 10:
+        earned.append("checkins_10")
+    if total_checkins >= 50:
+        earned.append("checkins_50")
+    if total_checkins >= 100:
+        earned.append("checkins_100")
+    if category_count >= 3:
+        earned.append("diverse_3")
+    if ai_habits >= 1:
+        earned.append("ai_user")
+    
+    return earned
+
+
+@achievements_bp.route('/', methods=['GET'])
+@jwt_required()
+def get_achievements():
+    """Get all achievements with earned status for current user"""
+    user_id = get_jwt_identity()
+    db = get_db()
+    cursor = g.cursor
+
+    earned_ids = compute_user_badges(user_id, cursor)
+
+    result = []
+    for badge in BADGE_DEFINITIONS:
+        result.append({
+            **badge,
+            "earned": badge['id'] in earned_ids
+        })
+
+    earned_count = len(earned_ids)
+    total_count = len(BADGE_DEFINITIONS)
+
+    return jsonify({
+        "badges": result,
+        "earned_count": earned_count,
+        "total_count": total_count,
+        "completion_pct": round(earned_count / total_count * 100)
+    }), 200
+
+
+@achievements_bp.route('/summary', methods=['GET'])
+@jwt_required()
+def get_achievement_summary():
+    """Get just earned badge count for dashboard"""
+    user_id = get_jwt_identity()
+    db = get_db()
+    cursor = g.cursor
+
+    earned_ids = compute_user_badges(user_id, cursor)
+    earned_badges = [b for b in BADGE_DEFINITIONS if b['id'] in earned_ids]
+
+    return jsonify({
+        "earned": earned_badges,
+        "earned_count": len(earned_badges),
+        "total_count": len(BADGE_DEFINITIONS)
+    }), 200
+
+`
+
+## Motivational Quotes (backend/routes/quotes.py)
+`python
+from flask import Blueprint, jsonify
+import random
+
+quotes_bp = Blueprint('quotes', __name__)
+
+ATOMIC_QUOTES = [
+    "You do not rise to the level of your goals. You fall to the level of your systems.",
+    "Habits are the compound interest of self-improvement.",
+    "Every action you take is a vote for the type of person you wish to become.",
+    "Success is the product of daily habits—not once-in-a-lifetime transformations.",
+    "The most effective way to change your habits is to focus not on what you want to achieve, but on who you wish to become.",
+    "Goals are good for setting a direction, but systems are best for making progress.",
+    "Problem #1: Winners and losers have the same goals.",
+    "When you start a new habit, it should take less than two minutes to do.",
+    "Standardize before you optimize. You can't improve a habit that doesn't exist.",
+    "The 1 Percent Rule: If you can get 1 percent better each day for one year, you'll end up thirty-seven times better by the time you're done."
+]
+
+@quotes_bp.route('/daily', methods=['GET'])
+def get_daily_quote():
+    # In a real app, this could be seeded by date to be consistent for everyone
+    quote = random.choice(ATOMIC_QUOTES)
+    return jsonify({"quote": quote, "author": "James Clear, Atomic Habits"}), 200
+
+`

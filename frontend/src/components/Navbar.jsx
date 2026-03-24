@@ -2,8 +2,9 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import api from '../lib/axios';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, Home, BarChart2, PlusCircle, User, Menu, X, Hexagon, Activity, Trophy, Users, Bell } from 'lucide-react';
+import { LogOut, Home, BarChart2, PlusCircle, User, Menu, X, Hexagon, Activity, Trophy, Users, Bell, Sun, Moon } from 'lucide-react';
 import { useNotifications } from '../context/NotificationContext';
+import { useTheme } from '../context/ThemeContext';
 
 const NAV_ITEMS = [
     { to: '/dashboard', icon: Home, label: 'Dashboard' },
@@ -15,6 +16,7 @@ const NAV_ITEMS = [
 
 export default function Navbar() {
     const { user, logout } = useAuth();
+    const { isBright, toggleTheme } = useTheme();
     const navigate = useNavigate();
     const location = useLocation();
     const [menuOpen, setMenuOpen] = useState(false);
@@ -98,6 +100,15 @@ export default function Navbar() {
                     <div className="hidden md:flex items-center justify-end gap-3 min-w-[120px]">
                         {user ? (
                             <>
+                                {/* Theme Toggle */}
+                                <button
+                                    onClick={toggleTheme}
+                                    className="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-white/5 transition-all"
+                                    title="Toggle Theme"
+                                >
+                                    {isBright ? <Moon className="w-5 h-5 text-gray-400" /> : <Sun className="w-5 h-5" />}
+                                </button>
+                                
                                 {/* Notification Bell */}
                                 <div className="relative">
                                         <button 
@@ -206,7 +217,11 @@ export default function Navbar() {
                                 </Link>
                             )}
                             <div className="h-px w-full bg-white/10 my-2" />
-                            <button onClick={handleLogout} className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold text-red-400 bg-red-900/20 w-full border border-red-500/20">
+                            <button onClick={() => { toggleTheme(); setMenuOpen(false); }} className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-gray-400 hover:text-white bg-[#141415] w-full text-left transition-all">
+                                {isBright ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                                {isBright ? 'Dark Mode' : 'Bright Mode'}
+                            </button>
+                            <button onClick={handleLogout} className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold text-red-400 bg-red-900/20 w-full border border-red-500/20 mt-2">
                                 <LogOut className="w-4 h-4" /> Logout
                             </button>
                         </>

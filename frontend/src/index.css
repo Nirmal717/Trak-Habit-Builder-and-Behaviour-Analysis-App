@@ -11,3 +11,17 @@
 .card-hover {
   @apply transition-all duration-300 hover:shadow-lg hover:-translate-y-1;
 }
+
+/* Bright Mode - Instantly inverts dark mode into light mode */
+html.bright-mode {
+  filter: invert(1) hue-rotate(180deg);
+  background-color: black; /* Inverts to white */
+}
+
+/* Double-invert photos/videos to keep their original colors */
+html.bright-mode img,
+html.bright-mode video {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* Re-adjust avatar or user-uploaded images if they have specific classes later */

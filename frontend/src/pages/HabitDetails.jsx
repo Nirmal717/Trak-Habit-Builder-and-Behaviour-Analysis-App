@@ -190,82 +190,50 @@ export default function HabitDetails() {
                     </div>
                 </div>
 
-                {/* Main Content Grid (Split view remaining height) */}
-                <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4">
+                {/* Main Content */}
+                <div className="flex-1 min-h-0 flex flex-col gap-4">
                     
-                    {/* Left Column (Details, Insight, Heatmap) */}
-                    <div className="lg:col-span-8 flex flex-col gap-4 min-h-0">
-                        
-                        {/* Atomic Habits Split or Scroll if tall */}
-                        {((habit.cue || habit.craving || habit.response || habit.reward) || habit.implementation_strategy) && (
-                            <div className="flex-shrink-0 grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {(habit.cue || habit.craving || habit.response || habit.reward) && (
-                                    <div className="bg-[#141415] rounded-2xl p-4 border border-white/5">
-                                        <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-4">Habit Design</h3>
-                                        <div className="grid grid-cols-2 gap-3">
-                                            {[
-                                                { label: 'Cue (Obvious)', value: habit.cue },
-                                                { label: 'Craving (Attractive)', value: habit.craving },
-                                                { label: 'Response (Easy)', value: habit.response },
-                                                { label: 'Reward (Satisfying)', value: habit.reward },
-                                            ].filter(f => f.value).map((field, i) => (
-                                                <div key={i} className="rounded-xl border border-white/5 p-3 bg-[#1C1C1E]">
-                                                    <p className="text-[9px] uppercase font-bold text-gray-500 mb-1">{field.label}</p>
-                                                    <p className="text-xs font-semibold text-white leading-tight truncate" title={field.value}>{field.value}</p>
-                                                </div>
-                                            ))}
-                                        </div>
+                    {/* Top Row (Habit Design & Strategy) */}
+                    {((habit.cue || habit.craving || habit.response || habit.reward) || habit.implementation_strategy) && (
+                        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-12 gap-4">
+                            {(habit.cue || habit.craving || habit.response || habit.reward) && (
+                                <div className="md:col-span-4 bg-[#141415] rounded-2xl p-4 border border-white/5">
+                                    <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-4">Habit Design</h3>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        {[
+                                            { label: 'Cue (Obvious)', value: habit.cue },
+                                            { label: 'Craving (Attractive)', value: habit.craving },
+                                            { label: 'Response (Easy)', value: habit.response },
+                                            { label: 'Reward (Satisfying)', value: habit.reward },
+                                        ].filter(f => f.value).map((field, i) => (
+                                            <div key={i} className="rounded-xl border border-white/5 p-3 bg-[#1C1C1E]">
+                                                <p className="text-[9px] uppercase font-bold text-gray-500 mb-1">{field.label}</p>
+                                                <p className="text-xs font-semibold text-white leading-tight truncate" title={field.value}>{field.value}</p>
+                                            </div>
+                                        ))}
                                     </div>
-                                )}
-                                {habit.implementation_strategy && (
-                                    <div className="bg-[#141415] rounded-2xl border border-white/5 overflow-hidden flex flex-col h-full">
-                                        <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
-                                            <StrategyCard strategy={habit.implementation_strategy} noMargin />
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        <div className="flex-1 bg-[#141415] rounded-2xl border border-white/5 flex flex-col min-h-0 p-4">
-                            <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-4 flex-shrink-0">Habit Focus</h3>
-                            <div className="flex-1 overflow-y-auto pr-2 flex items-center justify-center text-center">
-                                <div className="max-w-xs">
-                                    <Target className="w-8 h-8 text-gray-700 mx-auto mb-3" />
-                                    <p className="text-xs text-gray-500 font-medium">Keep tracking your consistency to maintain your {habit.streak} day streak. Every check-in brings you closer to your goal.</p>
                                 </div>
+                            )}
+                            {habit.implementation_strategy && (
+                                <div className="md:col-span-8 bg-[#141415] rounded-2xl border border-white/5 overflow-hidden flex flex-col h-full">
+                                    <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+                                        <StrategyCard strategy={habit.implementation_strategy} noMargin />
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Bottom Row (Habit Focus) */}
+                    <div className="flex-shrink-0 min-h-[120px] bg-[#141415] rounded-2xl border border-white/5 flex flex-col overflow-hidden p-4">
+                        <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-4 flex-shrink-0">Habit Focus</h3>
+                        <div className="flex-1 overflow-y-auto pr-2 flex items-center justify-center text-center">
+                            <div className="max-w-xs">
+                                <Target className="w-8 h-8 text-gray-700 mx-auto mb-3" />
+                                <p className="text-xs text-gray-500 font-medium">Keep tracking your consistency to maintain your {habit.streak} day streak. Every check-in brings you closer to your goal.</p>
                             </div>
                         </div>
-
                     </div>
-
-{/* Recent History mini log */}
-<div className="flex-1 bg-[#141415] rounded-2xl border border-white/5 flex flex-col min-h-0 p-4">
-    <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-4 flex-shrink-0">Recent Check-ins</h3>
-    <div className="flex-1 overflow-y-auto space-y-2 pr-1">
-        {history.length === 0 ? (
-            <div className="text-center mt-6">
-                <Target className="w-6 h-6 text-gray-600 mx-auto mb-2" />
-                <p className="text-[10px] text-gray-500 font-semibold uppercase tracking-wider">No history yet.</p>
-            </div>
-        ) : (
-            history.slice(0, 10).map((log, idx) => (
-                <div key={idx} className="flex items-center justify-between p-3 bg-[#1C1C1E] rounded-xl border border-white/5">
-                    <div className="flex items-center gap-2.5">
-                        <span className={`w-2 h-2 rounded-full ${
-                            log.status === 'completed' ? 'bg-white' :
-                                log.status === 'skipped' ? 'bg-gray-500' : 'bg-gray-700'
-                        }`} />
-                        <span className="text-[10px] text-white font-bold uppercase tracking-wider">{log.status}</span>
-                    </div>
-                    <span className="text-[10px] text-gray-500 font-semibold uppercase tracking-wider">
-                        {new Date(log.checkin_date).toLocaleDateString('en', { month: 'short', day: 'numeric' })}
-                    </span>
-                </div>
-            ))
-        )}
-    </div>
-</div>
 
                 </div>
 
